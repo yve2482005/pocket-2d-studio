@@ -1,0 +1,7 @@
+# Core (rendering / project IO / tests) — works on desktop and Android
+Pillow>=10.0
+# GUI + Android packaging (install on desktop for dev; bundled by Buildozer for APK)
+# kivy>=2.3
+# pyjnius>=1.6   # Android only, provided by python-for-android recipes
+# Optional: faster YUV conversion in the Android encoder
+# numpy
