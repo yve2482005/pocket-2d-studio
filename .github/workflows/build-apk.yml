@@ -37,8 +37,29 @@ jobs:
             /github/home/.buildozer
           key: buildozer-${{ hashFiles('buildozer.spec') }}
           restore-keys: buildozer-
+      - name: Patch buildozer pre-release build-tools bug
+        # Buildozer picks the newest build-tools from sdkmanager --list,
+        # including pre-releases like 38.0.0-rc2, misparses the name to
+        # 38.0.0rc2, and sdkmanager then fails to find the package.
+        # Skip pre-release versions so the newest stable is installed.
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          import buildozer.targets.android as m
+          p = pathlib.Path(m.__file__)
+          s = p.read_text()
+          old = "build_tools_versions.append(parse(version))"
+          new = ("v = parse(version)\n"
+                 "            if not v.is_prerelease:\n"
+                 "                build_tools_versions.append(v)")
+          assert old in s, "patch target not found"
+          p.write_text(s.replace(old, new))
+          print("patched", p)
+          PYEOF
       - name: Build debug APK
-        run: yes | buildozer android debug 2>&1 | tee build.log
+        run: |
+          set -o pipefail
+          yes | buildozer android debug 2>&1 | tee build.log
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
