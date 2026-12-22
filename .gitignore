@@ -1,0 +1,6 @@
+.env
+ai_config.json
+__pycache__/
+.buildozer/
+bin/
+*.apk
