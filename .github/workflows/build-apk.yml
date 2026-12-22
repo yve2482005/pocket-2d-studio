@@ -1,0 +1,62 @@
+name: Build Android APK
+# Free route for phone-only development: GitHub Actions builds the APK on
+# a Linux runner with the official Buildozer Docker image. Trigger from
+# the GitHub mobile app / mobile web (Actions -> Build Android APK ->
+# Run workflow), then download the artifact to the phone and install it.
+# No secrets are needed or used by this workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "**.py"
+      - "src/android/**"
+      - "buildozer.spec"
+      - ".github/workflows/build-apk.yml"
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-apk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    container: kivy/buildozer:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build environment diagnostics
+        run: |
+          java -version || true
+          buildozer --version || true
+          python3 --version
+          df -h
+      - name: Cache Buildozer
+        uses: actions/cache@v4
+        with:
+          path: |
+            .buildozer
+            /github/home/.buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+          restore-keys: buildozer-
+      - name: Build debug APK
+        run: yes | buildozer android debug 2>&1 | tee build.log
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-2d-studio-debug-apk
+          path: bin/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Failure diagnostics
+        if: failure()
+        run: |
+          echo "=== last 200 lines of build log ==="
+          tail -n 200 build.log || true
+          echo "=== disk ==="; df -h
+          echo "=== bin/ ==="; ls -la bin/ || true
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
