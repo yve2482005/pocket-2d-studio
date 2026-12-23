@@ -39,6 +39,7 @@ public class PocketEncoder {
     private boolean videoEos = false;
     private boolean audioEos = false;
     private int colorFormat = COLOR_YUV420_PLANAR;
+    private volatile boolean cancelled = false;
 
     private static class PendingSample {
         int track; byte[] data; MediaCodec.BufferInfo info;
@@ -104,7 +105,7 @@ public class PocketEncoder {
     /** 19 = I420 planar, 21 = NV12 semiplanar. Python converts accordingly. */
     public int getColorFormat() { return colorFormat; }
 
-    public void writeVideoFrame(byte[] data, long ptsUs) {
+    public void writeVideoFrame(byte[] data, long ptsUs) throws IOException {
         int index; int stalls = 0;
         while ((index = videoCodec.dequeueInputBuffer(TIMEOUT_US)) < 0) {
             if (cancelled) throw new IOException("cancelled");
@@ -120,7 +121,8 @@ public class PocketEncoder {
         drain(false);
     }
 
-    public void writeAudioPcm(byte[] pcm, long ptsUs, int sampleRate, int channels) {
+    public void writeAudioPcm(byte[] pcm, long ptsUs, int sampleRate, int channels)
+            throws IOException {
         if (!hasAudio) return;
         int offset = 0;
         long pts = ptsUs;
@@ -235,6 +237,7 @@ public class PocketEncoder {
 
     /** Abort and delete the partial file. Safe to call after errors. */
     public void cancel() {
+        cancelled = true;
         try { release(); } catch (Exception ignored) { }
         File out = new File(outPath);
         if (out.exists()) out.delete();
